@@ -123,7 +123,11 @@ What we have measured so far, with commands that you can run yourself:
   is ambiguous. 8 do not print tool calls at all. In 5 something fails, and 4 are refused. [The table][models] has them
   all.
 - **Text that 11 models wrote** in the Berkeley Function Calling Leaderboard: of the 9,341 replies that the benchmark
-  says are right, 9,338 are read right. In [Evidence][evidence] is what happened to the other three.
+  says are right, 9,338 are read right. 7,167 of them call a tool, all from 8 of the models, and 7,166 of those are
+  read right. In [Evidence][evidence] is what happened to the others.
+- **The readers that engines already have**, on those 7,167 replies: where vLLM 0.35.0 or SGLang 1.0.1 has the right
+  one, a derived template does as well, not better. For 3 of the 8 models SGLang has none, and with the derived template
+  it reads all of their calls.
 - **vLLM 0.35.0 and SGLang 1.0.1**, serving Qwen3 0.6B with a derived template: they read 12 of 12 replies just like
   Transformers, whole and streamed.
 
