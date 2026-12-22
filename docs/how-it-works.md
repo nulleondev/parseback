@@ -120,4 +120,5 @@ the parser with replies that loop at every possible point.
 - `tests/test_prove.py` damages templates that were right and expects the proof to notice.
 - `tests/test_properties.py` sends random messages through every format with Hypothesis.
 - [`benchmarks/`](../benchmarks) does the same with real models: `models.py` with their chat templates, and `bfcl.py`
-  with what they wrote. They need a connection, so they are not part of the test suite.
+  with what they wrote. `engines.py` and `readers.py` compare with vLLM and SGLang. They need a connection, so they are
+  not part of the test suite.

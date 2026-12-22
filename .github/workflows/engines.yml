@@ -1,9 +1,10 @@
 name: Engines
 
-# Serves a small model with a derived template, on a CPU. See benchmarks/engines.py.
+# Serves a small model with a derived template, on a CPU, and compares derived templates with the readers that the
+# engines have. See benchmarks/engines.py and benchmarks/readers.py.
 on:
   push:
-    paths: [.github/workflows/engines.yml, benchmarks/engines.py]
+    paths: [.github/workflows/engines.yml, benchmarks/engines.py, benchmarks/readers.py]
   workflow_dispatch:
 
 permissions: {}
@@ -75,3 +76,31 @@ jobs:
       - run: uv run benchmarks/engines.py http://localhost:8000 tokenizer
       - if: always()
         run: docker inspect --format '{{json .State}}' engine; docker logs --tail 80 engine
+
+  readers:
+    name: Readers of ${{ matrix.engine }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: vllm
+            package: >-
+              vllm @ https://github.com/vllm-project/vllm/releases/download/v0.35.0/vllm-0.35.0%2Bcpu-cp38-abi3-manylinux_2_39_x86_64.whl
+          - engine: sglang
+            package: sglang==1.0.1
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv venv --python 3.12 engine
+      - run: uv pip install --python engine --torch-backend cpu --prerelease allow . "$PACKAGE"
+        env:
+          PACKAGE: ${{ matrix.package }}
+      - run: engine/bin/python benchmarks/readers.py "$ENGINE"
+        env:
+          ENGINE: ${{ matrix.engine }}

@@ -19,9 +19,10 @@ import re
 import sys
 import urllib.request
 from collections import Counter
+from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from transformers.utils.chat_parsing import ResponseParser
 
@@ -36,6 +37,7 @@ QUESTIONS = (
 )
 DATA = Path(__file__).with_name("data")
 EVIDENCE = Path(__file__).parents[1] / "docs" / "evidence.md"
+COLUMNS = ["right", "read", "calls", "calls read"]
 CATEGORIES = ["simple_python", "parallel", "multiple", "parallel_multiple", "irrelevance"]
 
 # The models that BFCL runs with their own chat template and whose replies it publishes as text. For the others it
@@ -114,10 +116,19 @@ def as_tools(functions: list[Any]) -> list[Any]:
     return [{"type": "function", "function": function} for function in json.loads(text)]
 
 
-def score(model: str) -> tuple[str, Counter[str], list[str]]:
+class Reply(NamedTuple):
+    id: str
+    messages: list[dict[str, Any]]
+    tools: list[Any]
+    prompt: str
+    text: str
+    answer: list[dict[str, Any]]  # the calls that it has to make, none for a question that needs none
+
+
+def replies(model: str) -> Iterator[Reply]:
+    """What `model` wrote and BFCL says is right."""
     folder, revision = MODELS[model]
-    chat, template = load(model, revision), derive(model, revision=revision).response_template
-    count, misread = Counter(), []
+    chat = load(model, revision)
     for category in CATEGORIES:
         questions = {row["id"]: row for row in read(f"{QUESTIONS}/BFCL_v4_{category}.json")}
         asks = category != "irrelevance"  # the right answer to the irrelevant ones is not to call anything
@@ -126,54 +137,69 @@ def score(model: str) -> tuple[str, Counter[str], list[str]]:
         _, *mistakes = read(f"{REPLIES}/score/{folder}/non_live/BFCL_v4_{category}_score.json")
         wrong = {row["id"] for row in mistakes}
         for row in read(f"{REPLIES}/result/{folder}/non_live/BFCL_v4_{category}_result.json"):
-            reply = row["result"]
-            if row["id"] in wrong or not isinstance(reply, str):  # not text: published after BFCL parsed it
+            text = row["result"]
+            if row["id"] in wrong or not isinstance(text, str):  # not text: published after BFCL parsed it
                 continue
             question = questions[row["id"]]
-            tools = as_tools(question["function"])
-            prompt = chat.render(question["question"][0], tools, add_generation_prompt=True)
+            messages, tools = question["question"][0], as_tools(question["function"])
+            prompt = chat.render(messages, tools, add_generation_prompt=True)
             if reasoning := row.get("reasoning_content"):  # BFCL cuts it out of the reply
                 opener = "" if prompt.rstrip().endswith("<think>") else "<think>"
-                reply = f"{opener}\n{reasoning}\n</think>\n\n{reply}"
-            count["right"] += 1
-            try:
-                parser = ResponseParser(template, prefix=prompt, tools=tools)
-                parser.feed(reply)
-                message = parser.finalize()[0]
-            except ValueError as error:
-                misread.append(f"{row['id']}: {error}\n    {reply!r}")
-                continue
-            if same_calls(message, answers.get(row["id"], [])):
-                count["read"] += 1
-            else:
-                misread.append(f"{row['id']}: read {message.get('tool_calls')}\n    {reply!r}")
+                text = f"{opener}\n{reasoning}\n</think>\n\n{text}"
+            yield Reply(row["id"], messages, tools, prompt, text, answers.get(row["id"], []))
+
+
+def score(model: str) -> tuple[str, Counter[str], list[str]]:
+    template = derive(model, revision=MODELS[model][1]).response_template
+    count, misread = Counter(), []
+    for reply in replies(model):
+        count["right"] += 1
+        count["calls"] += bool(reply.answer)
+        try:
+            parser = ResponseParser(template, prefix=reply.prompt, tools=reply.tools)
+            parser.feed(reply.text)
+            message = parser.finalize()[0]
+        except ValueError as error:
+            misread.append(f"{reply.id}: {error}\n    {reply.text!r}")
+            continue
+        if same_calls(message, reply.answer):
+            count["read"] += 1
+            count["calls read"] += bool(reply.answer)
+        else:
+            misread.append(f"{reply.id}: read {message.get('tool_calls')}\n    {reply.text!r}")
     return model, count, misread
 
 
-def main() -> int:
-    wanted = [model for model in MODELS if any(part in model for part in sys.argv[1:] or [""])]
+def download(models: list[str]) -> None:
+    """Everything that `replies` needs, before several processes ask for the same file."""
     urls = [f"{QUESTIONS}/{part}BFCL_v4_{c}.json" for c in CATEGORIES[:-1] for part in ("", "possible_answer/")]
     urls.append(f"{QUESTIONS}/BFCL_v4_irrelevance.json")
     urls += [
         f"{REPLIES}/{kind}/{MODELS[model][0]}/non_live/BFCL_v4_{category}_{kind}.json"
-        for model in wanted
+        for model in models
         for category in CATEGORIES
         for kind in ("result", "score")
     ]
     with ThreadPoolExecutor(8) as threads:
         list(threads.map(read, urls))
 
-    print("| Model | Right replies | Read right |\n| --- | ---: | ---: |")
+
+def main() -> int:
+    wanted = [model for model in MODELS if any(part in model for part in sys.argv[1:] or [""])]
+    download(wanted)
+
+    print("| Model | Right replies | Read right | With calls | Read right |\n| --- | ---: | ---: | ---: | ---: |")
     total, known, changed = Counter(), EVIDENCE.read_text("utf-8"), False
     with ProcessPoolExecutor(min(4, len(wanted))) as processes:
         for model, count, misread in processes.map(score, wanted):
-            row = f"| [{model}](https://huggingface.co/{model}) | {count['right']:,} | {count['read']:,} |"
+            numbers = " | ".join(f"{count[key]:,}" for key in COLUMNS)
+            row = f"| [{model}](https://huggingface.co/{model}) | {numbers} |"
             print(row)
             changed |= row not in known
             total += count
             if sys.argv[1:]:
                 print(*misread, sep="\n", file=sys.stderr)
-    print(f"| **Total** | **{total['right']:,}** | **{total['read']:,}** |")
+    print("| **Total** | " + " | ".join(f"**{total[key]:,}**" for key in COLUMNS) + " |")
     return 1 if changed else 0
 
 
