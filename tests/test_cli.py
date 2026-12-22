@@ -36,6 +36,55 @@ def test_check(capsys):
     assert "20 passed" in capsys.readouterr().out
 
 
+def test_check_as_json(capsys):
+    assert main(["check", JINJA, "--template", JSON, "--json"]) == 0
+    out, err = capsys.readouterr()
+    report = json.loads(out)
+    assert report["ok"] is True
+    assert report["outcomes"][0] == {"probe": "content", "status": "pass", "detail": ""}
+    assert len(report["outcomes"]) == 20
+    assert err == ""
+
+
+def test_check_as_json_failure_keeps_exit_code(capsys):
+    assert main(["check", JINJA, "--template", str(FORMATS / "tags_named.json"), "--json"]) == 1
+    out, err = capsys.readouterr()
+    report = json.loads(out)
+    assert report["ok"] is False
+    assert len(report["outcomes"]) == 20
+    assert any(outcome["status"] == "fail" for outcome in report["outcomes"])
+    assert err == ""
+
+
+def test_check_as_json_error_keeps_stderr(capsys):
+    assert main(["check", JINJA, "--json"]) == 2
+    out, err = capsys.readouterr()
+    assert out == ""
+    assert err.startswith("parseback: ")
+    assert "no response_template" in err
+
+
+def test_check_as_json_escapes_control_characters(monkeypatch, capsys):
+    from parseback.prove import Outcome, Report
+
+    detail = "stranger's text\n\x1b[2J\x9b\u2028\u2603"
+    report = Report([Outcome("content", "pass"), Outcome("details", "ambiguous", detail)])
+    monkeypatch.setattr("parseback.api.check", lambda *_args, **_kwargs: report)
+    assert main(["check", JINJA, "--json"]) == 0
+    out, err = capsys.readouterr()
+    assert out.isascii()
+    assert all(character.isprintable() or character == "\n" for character in out)
+    assert len(out.splitlines()) == 1
+    assert json.loads(out) == {
+        "ok": True,
+        "outcomes": [
+            {"probe": "content", "status": "pass", "detail": ""},
+            {"probe": "details", "status": "ambiguous", "detail": detail},
+        ],
+    }
+    assert err == ""
+
+
 def test_check_reads_what_powershell_writes(tmp_path):
     (tmp_path / "derived.json").write_text(Path(JSON).read_text("utf-8"), "utf-16")
     assert main(["check", JINJA, "--template", str(tmp_path / "derived.json")]) == 0

@@ -43,6 +43,7 @@ def _parser() -> argparse.ArgumentParser:
         description="Exits with 1 if a probe fails, and with 2 if there is nothing to check.",
     )
     check.add_argument("--template", metavar="FILE", help="check the response_template in this JSON file instead")
+    check.add_argument("--json", action="store_true", help="print the probe outcomes as one JSON object")
     return parser
 
 
@@ -82,7 +83,22 @@ def main(argv: Sequence[str] | None = None) -> int:
         else:
             template = _read_json(arguments.template) if arguments.template else None
             report = check(arguments.model, template, revision=arguments.revision)
-            _show(report)
+            if arguments.json:
+                # The detail can contain arbitrary template text; leave ASCII escaping on.
+                _show(
+                    json.dumps(
+                        {
+                            "ok": report.ok,
+                            "outcomes": [
+                                {"probe": outcome.probe, "status": outcome.status, "detail": outcome.detail}
+                                for outcome in report.outcomes
+                            ],
+                        },
+                        ensure_ascii=True,
+                    )
+                )
+            else:
+                _show(report)
     except (LookupError, OSError, ValueError) as error:
         # It may quote a stranger, so keep it in one line: another one could look like the summary of a report.
         _show("parseback: " + " ".join(str(error).split()), sys.stderr)

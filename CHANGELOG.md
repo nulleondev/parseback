@@ -9,6 +9,10 @@ templates may improve in any version, so pin the version if you need the same by
 
 ## [Unreleased]
 
+### Added
+
+- `parseback check --json` prints the probe outcomes as machine-readable JSON, with unchanged exit codes.
+
 ## [0.1.0] - 2026-12-22
 
 First version.
