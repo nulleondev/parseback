@@ -9,10 +9,8 @@ discuss any of it, or to add something, [start a discussion](https://github.com/
   template. Other formats come next, and TRL.
 - **[`check --engine vllm`](https://github.com/nulleondev/parseback/issues/3).** Say if an engine will refuse a
   template before you start the server, since each accepts a little less than Transformers does.
-- **[OLMo 3](https://github.com/nulleondev/parseback/issues/5) and
-  [Apertus](https://github.com/nulleondev/parseback/issues/6).** They write calls in ways that are refused today. Both
-  can mostly be done, but have cases that a pattern gets wrong. For somebody who likes puzzles, not for a first
-  contribution.
+- **[Apertus](https://github.com/nulleondev/parseback/issues/6).** It writes calls in a way that is refused today.
+  Most cases can be done, but a pattern gets some wrong. For somebody who likes puzzles, not for a first contribution.
 
 ## Later
 

@@ -46,12 +46,15 @@ def test_text_is_not_held_back(path):
     template, _, reply = turn(path)
     fields = template["fields"].values()
     for pattern in filter(None, (field.get(key) for field in fields for key in ("open_pattern", "close_pattern"))):
+        delimiter = regex.compile(pattern, regex.DOTALL)
         for text in loops(reply):
-            start, match = 0, None
-            while match is None or not match.partial:
-                match = regex.compile(pattern, regex.DOTALL).search(text, start, partial=True)
+            start = 0
+            while match := delimiter.search(text, start, partial=True):
+                if match.partial:
+                    break
                 start = max(match.end(), start + 1)
-            held = len(text) - match.start()
+            # An anchor such as \A cannot even partly match after the start.
+            held = len(text) - match.start() if match else 0
             assert held < HELD, f"{pattern} holds {held} characters of {text[:120]!r}..."
 
 

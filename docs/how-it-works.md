@@ -58,7 +58,7 @@ number next to a name is an index. So parseback prints a few messages that diffe
 - a text and a number as the value of an argument, for templates that write the type next to it
 - a value with markup, for templates that quote it, as in `<![CDATA[...]]>`
 
-### Four ways to write a call
+### Five ways to write a call
 
 The arguments decide which of the content parsers of the standard can read a call:
 
@@ -68,6 +68,10 @@ The arguments decide which of the content parsers of the standard can read a cal
 | JSON after the name, maybe with bare keys or odd quotes | `_named_calls` | `json` |
 | A pair of tags for every argument | `_tagged_calls` | `xml-inline` |
 | `name(key=value)` inside a list | `_python_calls` | `python-call-list` |
+| `name(key=value)` on each line between two tags | `_python_lines` | `xml-inline` with JSON values |
+
+For calls on separate lines, content ends at the opening tag. A newline after `)` can then start another call.
+The parser reads each quoted string in one piece, so `tags=["a, b=1"]` is a single argument.
 
 When none fits, parseback raises `Underivable` and says why. It never falls back to something that only looks right.
 

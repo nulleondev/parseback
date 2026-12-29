@@ -30,7 +30,6 @@ In gpt-oss it is the content next to a tool call: its chat template prints it in
 
 | Format | Models | What happens |
 | --- | --- | --- |
-| Python calls that are not in a list | OLMo 3 | refused |
 | The name of the tool as a JSON key, `{"get_weather": {...}}` | Apertus | refused |
 | A chat template that wants its tools without `{"type": "function", "function": ...}` around them | Apertus | refused |
 | Objects and lists written as nested tags | MiniMax M3 | those arguments fail |
@@ -46,6 +45,9 @@ The one of Gemma 4 is a limit of the parser, for which there is
 not come back, and the exit code is 1. Help with any of these is welcome: see the [roadmap](../ROADMAP.md).
 
 Models without a chat template on the Hub, like DeepSeek V3.2 and Kimi K3, give nothing to derive from.
+
+For Python calls written one per line, parseback needs tags around the group and JSON values for the arguments.
+Without the tags, two lines of example code in an ordinary message could be taken for calls.
 
 ## Text that looks like a delimiter
 

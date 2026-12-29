@@ -18,6 +18,7 @@ UNPRINTABLE = {
     "json_bare": WITH_REASONING,
     "json_list": WITH_REASONING | {"content and a call"},
     "python": WITH_REASONING,
+    "python_lines": WITH_REASONING,
     "tags_named": WITH_REASONING,
 }
 
@@ -40,7 +41,7 @@ def test_engines_can_serve_it(path):
     These are their limits in December 2026.
     """
     if path.stem == "python":
-        pytest.skip("neither engine can parse Python calls")
+        pytest.skip("neither engine has the python-call-list parser")
     template = json.loads(path.with_suffix(".json").read_text("utf-8"))
     texts = {name: field for name, field in template["fields"].items() if name != "tool_calls"}
     assert template["defaults"] == {"role": "assistant"}
@@ -49,8 +50,45 @@ def test_engines_can_serve_it(path):
     assert all(field.get("join", "") == "" for field in texts.values())
     if calls := template["fields"].get("tool_calls"):
         assert calls["content"] in {"json", "xml-inline"}
-        assert set(calls.get("content_args", {})) <= {"tag_pattern", "unquoted_keys", "string_delims"}
+        args = calls.get("content_args", {})
+        assert set(args) <= {"tag_pattern", "unquoted_keys", "string_delims", "value_parser"}
+        if "value_parser" in args:
+            assert calls["content"] == "xml-inline"
+            assert args["value_parser"] == {"name": "json"}
         assert "open" in calls or "open_pattern" in calls
+
+
+def test_python_lines_need_a_newline_between_calls():
+    template = (FORMATS / "python_lines.jinja").read_text("utf-8")
+    with pytest.raises(Underivable, match="one per line"):
+        derive(ChatFormat(template.replace(r"'\n' if not loop.first", "', ' if not loop.first")))
+
+
+def test_python_lines_outside_the_tags_stay_in_the_message():
+    template = derive(FORMATS / "python_lines.jinja").response_template
+    parser = ResponseParser(template, prefix="<|im_start|>assistant\n")
+    content = "Examples:\nf(x)\ng(y)"
+    for char in content + "<functions>ping()</functions><|im_end|>":
+        parser.feed(char)
+    message = parser.finalize()[0]
+    assert message["content"] == content
+    assert [call["function"]["name"] for call in message["tool_calls"]] == ["ping"]
+
+
+def test_python_lines_keep_argument_separators_inside_strings():
+    template = derive(FORMATS / "python_lines.jinja").response_template
+    parser = ResponseParser(template, prefix="<|im_start|>assistant\n")
+    reply = (
+        r'<functions>find(tags=["a, b=1"], options={"nested": ["say \"hi\", c=2"]}, count=3)'
+        "\nping()</functions><|im_end|>"
+    )
+    for char in reply:
+        parser.feed(char)
+    calls = parser.finalize()[0]["tool_calls"]
+    assert [call["function"] for call in calls] == [
+        {"name": "find", "arguments": {"tags": ["a, b=1"], "options": {"nested": ['say "hi", c=2']}, "count": 3}},
+        {"name": "ping", "arguments": {}},
+    ]
 
 
 def test_values_that_the_model_forgets_to_close():

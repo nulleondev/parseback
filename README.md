@@ -119,8 +119,8 @@ Every derivation comes with its proof, so you do not have to trust it. Each mess
 
 What we have measured so far, with commands that you can run yourself:
 
-- **Chat templates of 89 models:** 68 have everything that they can print read back, and 4 more have everything but what
-  is ambiguous. 8 do not print tool calls at all. In 5 something fails, and 4 are refused. [The table][models] has them
+- **Chat templates of 89 models:** 70 have everything that they can print read back, and 4 more have everything but what
+  is ambiguous. 8 do not print tool calls at all. In 5 something fails, and 2 are refused. [The table][models] has them
   all.
 - **Text that 11 models wrote** in the Berkeley Function Calling Leaderboard: of the 9,341 replies that the benchmark
   says are right, 9,338 are read right. In [Evidence][evidence] is what happened to the other three.
@@ -136,7 +136,7 @@ test keeps parseback within what they accept, but that is not the same. If you t
 - parseback reads what the chat template prints. If a model writes calls in another way than its chat template does,
   the proof cannot know.
 - Templates that do not print tool calls give nothing to work with. parseback tells you, and derives the rest.
-- Some formats are not supported yet, like calls written as Python code outside of a list.
+- Some formats are not supported yet, like calls that use the tool name as a JSON key.
 
 [Limits][limits] explains these and a few more.
 

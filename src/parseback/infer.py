@@ -72,8 +72,9 @@ def infer(chat: ChatFormat, dialect: Dialect | None, **variables: Any) -> dict[s
     fields["content"] = content
     closers = [*layout.stops, *layout.closers]
     if dialect:
-        fields["tool_calls"], others = read_calls(_say(chat, dialect, layout, **variables), layout, dialect)
-        # Without an opener, content is all the text outside the other fields, so what surrounds them closes it.
+        say = _say(chat, dialect, layout, **variables)
+        fields["tool_calls"], others = read_calls(say, layout, dialect, content)
+        # When the template has no tag for content, the tags around the calls can close it.
         closers += others if not openers else []
     if closers := unique(closers):
         content["close"] = one_or_many(closers)

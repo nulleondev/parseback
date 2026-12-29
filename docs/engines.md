@@ -62,7 +62,7 @@ From [its documentation](https://docs.vllm.ai/en/latest/features/tool_calling/):
 
 It leaves the line breaks around the reasoning and the content in place, which Transformers removes.
 
-vLLM has its own copy of the parser, which cannot read calls written as Python code.
+vLLM's parser can read Python calls written one per line between tags. It lacks `python-call-list` for lists of calls.
 
 ## SGLang
 
@@ -81,7 +81,7 @@ lists this value without explaining it. From the source of version 1.0.1:
   by its own rules.
 - With automatic tool choice, requests for strict tools or with `parallel_tool_calls=false` are rejected.
 
-SGLang also has its own copy of the parser, without calls written as Python code.
+SGLang's parser also reads Python calls written one per line between tags and lacks `python-call-list`.
 
 ## TRL
 

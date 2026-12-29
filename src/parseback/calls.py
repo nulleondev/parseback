@@ -5,7 +5,7 @@ There is one function per family of formats:
 - `_json_calls`: `{"name": ..., "arguments": {...}}`, one by one or in a list
 - `_named_calls`: the name first, then the arguments, which may be written in any of the ways below
 - `_tagged_calls`: every argument in tags of its own, as in `<parameter=city>Paris</parameter>`
-- `_python_calls`: `[get_weather(city="Paris")]`
+- `_python_calls`: Python calls in a list or one per line
 """
 
 from __future__ import annotations
@@ -69,8 +69,8 @@ class Surroundings:
     others: list[str]
 
 
-def read_calls(say: Say, layout: Layout, dialect: Dialect) -> tuple[Field, list[str]]:
-    """The `tool_calls` field, plus the delimiters around the calls that belong to no field."""
+def read_calls(say: Say, layout: Layout, dialect: Dialect, content: Field) -> tuple[Field, list[str]]:
+    """The tool calls and their outer delimiters. Line-separated calls also need a start for content."""
     one, two = say(CALL_A), say(CALL_A, CALL_B)
     if one is None:
         raise Underivable("the template does not print tool calls")
@@ -85,7 +85,7 @@ def read_calls(say: Say, layout: Layout, dialect: Dialect) -> tuple[Field, list[
     except ValueError:
         raise Underivable("the template does not print every argument after the name of the tool") from None
     if lead.strip() == "(" and equals.strip().startswith("="):
-        return _python_calls(one, layout)
+        return _python_calls(one, two, layout, content)
     if lead.rstrip().endswith("{") and equals.strip().startswith(":"):
         return _named_calls(one, two, layout, dialect, _find_braces, _lax_json(equals.strip(), separator.strip()))
     return _tagged_calls(say, one, two, layout, dialect, (lead, equals, separator, trail))
@@ -334,11 +334,14 @@ def _quoting(say: Say, equals: str, separator: str) -> tuple[str, str]:
 # --- [get_weather(city="Paris")] --------------------------------------------------------------------
 
 
-def _python_calls(one: str, layout: Layout) -> tuple[Field, list[str]]:
+def _python_calls(one: str, two: str | None, layout: Layout, content: Field) -> tuple[Field, list[str]]:
     start = one.index(NAME_A) - 1
     end = one.index(")", one.index(VALUE_2)) + 2
     if start < 0 or one[start] != "[" or one[end - 1 : end] != "]":
-        raise Underivable("the calls are written as Python code, but not inside a list")
+        calls, opener = _python_lines(one, two, layout)
+        # Stay in content until the opening tag. Otherwise "f(x)\ng(y)" in prose starts a call at g.
+        content["open_pattern"] = r"\A"
+        return calls, [opener]
     around = _surroundings(layout, one[:start], one[end:], None, "")
     opener = around.opener.strip()
     return {
@@ -348,3 +351,34 @@ def _python_calls(one: str, layout: Layout) -> tuple[Field, list[str]]:
         "transform": _function("{name}", "{arguments}"),
         "transform_each": True,
     }, around.others
+
+
+def _python_lines(one: str, two: str | None, layout: Layout) -> tuple[Field, str]:
+    """One pair of tags around the calls, with a newline between them."""
+    first = f'{NAME_A}({KEY_1}="{VALUE_1}", {KEY_2}="{VALUE_2}")'
+    second = f'{NAME_B}({KEY_3}="{VALUE_3}")'
+    opener, _, closer = cut(one, layout.stops).strip().partition(first)
+    if (
+        layout.openers
+        or layout.reasoning
+        or not TAG.fullmatch(opener)
+        or not TAG.fullmatch(closer)
+        or not two
+        or cut(two, layout.stops).strip() != f"{opener}{first}\n{second}{closer}"
+    ):
+        raise Underivable("the calls are written as Python code, but not inside a list or one per line in tags")
+
+    # Read a whole JSON string at once. Even inside a list, the comma in "a, b=1" belongs to the string.
+    value = r'(?:[^"]|"(?:[^"\\]|\\.)*")*?'
+    key = r"\w{1,256}"
+    return {
+        "open_pattern": rf"(?:(?<={escape(opener)})|(?<=\))\n)(?P<name>[^\s(<>]{{1,256}})\(",
+        "close_pattern": rf"\)(?:{escape(closer)}|(?=\n))",
+        "content": "xml-inline",
+        "content_args": {
+            "tag_pattern": rf"(?P<key>{key})=(?P<value>{value})(?=, {key}=|$)",
+            "value_parser": {"name": "json"},
+        },
+        "transform": _function("{name}", "{content}"),
+        "repeats": True,
+    }, opener

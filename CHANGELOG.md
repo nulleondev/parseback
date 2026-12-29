@@ -9,6 +9,10 @@ templates may improve in any version, so pin the version if you need the same by
 
 ## [Unreleased]
 
+### Added
+
+- Python calls written one per line between tags, as in OLMo 3 and 3.1.
+
 ## [0.1.0] - 2026-12-22
 
 First version.

@@ -1,0 +1,37 @@
+{
+  "defaults": {
+    "role": "assistant"
+  },
+  "start_anchor": "<|im_start|>assistant\n",
+  "fields": {
+    "content": {
+      "open_pattern": "\\A",
+      "close": [
+        "<|im_end|>",
+        "<functions>"
+      ],
+      "content": "text",
+      "repeats": true,
+      "join": ""
+    },
+    "tool_calls": {
+      "open_pattern": "(?:(?<=<functions>)|(?<=\\))\\n)(?P<name>[^\\s(<>]{1,256})\\(",
+      "close_pattern": "\\)(?:</functions>|(?=\\n))",
+      "content": "xml-inline",
+      "content_args": {
+        "tag_pattern": "(?P<key>\\w{1,256})=(?P<value>(?:[^\"]|\"(?:[^\"\\\\]|\\\\.)*\")*?)(?=, \\w{1,256}=|$)",
+        "value_parser": {
+          "name": "json"
+        }
+      },
+      "transform": {
+        "type": "function",
+        "function": {
+          "name": "{name}",
+          "arguments": "{content}"
+        }
+      },
+      "repeats": true
+    }
+  }
+}

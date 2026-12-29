@@ -1,0 +1,19 @@
+{#- One Python call per line, with tags around the group. -#}
+{%- for message in messages %}
+    {{- '<|im_start|>' + message.role + '\n' + message.content }}
+    {%- if message.tool_calls %}
+        {{- '<functions>' }}
+        {%- for call in message.tool_calls %}
+            {{- '\n' if not loop.first }}
+            {{- call.function.name + '(' }}
+            {%- for key, value in call.function.arguments | items %}
+                {{- ', ' if not loop.first }}
+                {{- key + '=' + value | tojson }}
+            {%- endfor %}
+            {{- ')' }}
+        {%- endfor %}
+        {{- '</functions>' }}
+    {%- endif %}
+    {{- '<|im_end|>\n' }}
+{%- endfor %}
+{%- if add_generation_prompt %}{{- '<|im_start|>assistant\n' }}{% endif %}

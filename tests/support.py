@@ -34,7 +34,10 @@ def endless(response_template):
     patterns = []
     for field in response_template["fields"].values():
         patterns += [field.get("open_pattern", ""), field.get("close_pattern", "")]
-        patterns.append(field.get("content_args", {}).get("tag_pattern", "").replace("(?P<value>.*?)", ""))
+        tag = field.get("content_args", {}).get("tag_pattern", "")
+        for value in ("(?P<value>.*?)", r'(?P<value>(?:[^"]|"(?:[^"\\]|\\.)*")*?)'):
+            tag = tag.replace(value, "")
+        patterns.append(tag)
     return [pattern for pattern in patterns if re.search(r"(?<!\\)([*+]|\{\d+,\})", pattern)]
 
 

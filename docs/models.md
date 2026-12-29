@@ -20,8 +20,8 @@ Your model is not here? Run `parseback derive org/model`. To add it to the table
 | Model | Derived | Published |
 | --- | --- | --- |
 | [ai21labs/AI21-Jamba-Reasoning-3B](https://huggingface.co/ai21labs/AI21-Jamba-Reasoning-3B/tree/7524370414253301341370beba35e3d549cbf5f3) | 20 passed | none |
-| [allenai/Olmo-3-7B-Instruct](https://huggingface.co/allenai/Olmo-3-7B-Instruct/tree/6e5971d9eba42665f5bd5a0fcf047f299ce1dccc) | not supported: the calls are written as Python code, but not inside a list | none |
-| [allenai/Olmo-3.1-32B-Instruct](https://huggingface.co/allenai/Olmo-3.1-32B-Instruct/tree/ac0587e4a7744a551c059d8cd17ba220bc940dae) | not supported: the calls are written as Python code, but not inside a list | none |
+| [allenai/Olmo-3-7B-Instruct](https://huggingface.co/allenai/Olmo-3-7B-Instruct/tree/6e5971d9eba42665f5bd5a0fcf047f299ce1dccc) | 17 passed, 3 skipped | none |
+| [allenai/Olmo-3.1-32B-Instruct](https://huggingface.co/allenai/Olmo-3.1-32B-Instruct/tree/ac0587e4a7744a551c059d8cd17ba220bc940dae) | 17 passed, 3 skipped | none |
 | [arcee-ai/Trinity-Mini](https://huggingface.co/arcee-ai/Trinity-Mini/tree/e7fa016763d03089ab547c9ee19044980073669b) | 20 passed | none |
 | [baidu/ERNIE-4.5-21B-A3B-Thinking](https://huggingface.co/baidu/ERNIE-4.5-21B-A3B-Thinking/tree/4341bb42644d5422859509fa25d41544c57181f8) | 16 passed, 4 skipped | none |
 | [ByteDance-Seed/Seed-OSS-36B-Instruct](https://huggingface.co/ByteDance-Seed/Seed-OSS-36B-Instruct/tree/811c816cef800da6502fd2d8c6e2f133a62d8e91) | 16 passed, 4 ambiguous<br>ambiguous: typed arguments<br>ambiguous: null inside an argument<br>ambiguous: keys with symbols<br>ambiguous: argument that looks like a call | none |
